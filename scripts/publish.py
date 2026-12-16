@@ -48,8 +48,13 @@ for f in ['site/index.html','site/guides/index.html']:
  if f=='site/index.html':
   s,n=re.subn('Latest content update: <time.*?</time>','Latest content update: '+timed,s,count=1)
   assert n==1
-  cards=re.findall('<article class="journal-card">.*?</article>',s)
-  for old in cards[4:]:s=s.replace(old,'',1)
+  before,grid=s.split(mark,1)
+  cards=re.findall('<article class="journal-card">.*?</article>',grid)
+  for old in cards[4:]:grid=grid.replace(old,'',1)
+  before,n=re.subn(r'(<div [^>]*class="journal-track"[^>]*>)(?:<article class="journal-card">.*?</article>){4}',lambda m:m[1]+''.join(cards[:4]),before,count=1)
+  assert n==1
+  s=before+mark+grid
+  assert path in grid and len(cards)>=4
  if 'href="/feed.xml"' not in s:s=s.replace('</head>','<link rel="alternate" type="application/rss+xml" href="/feed.xml"></head>')
  p.write_text(s)
 history.insert(0,dict(slug=slug,title=a['title'],intro=a['intro'],published=stamp))
