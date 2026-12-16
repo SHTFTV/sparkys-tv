@@ -1,0 +1,42 @@
+name: Sparkys daily journal
+on:
+  schedule:
+    - cron: '38 17,21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sparkys-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - name: Publish one reviewed article per Pacific day
+        run: |
+          previous=$(python3 -c 'import json; print(json.load(open("editorial/releases.json"))[0]["slug"])')
+          curl -fsSL --max-time 25 https://sparkys.tv/feed.xml | grep -F "$previous" >/dev/null
+          python3 scripts/publish.py
+          if ! git diff --quiet -- site/feed.xml; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add site editorial
+            git commit -m "Publish the daily Sparkys journal article"
+            git push origin HEAD:main
+          fi
+      - name: Check production
+        run: |
+          slug=$(python3 -c 'import json; print(json.load(open("editorial/releases.json"))[0]["slug"])')
+          for attempt in {1..12}; do
+            if curl -fsSL --max-time 15 "https://sparkys.tv/guides/$slug/" | grep -F "$slug" >/dev/null &&
+               curl -fsSL --max-time 15 https://sparkys.tv/guides/ | grep -F "$slug" >/dev/null &&
+               curl -fsSL --max-time 15 https://sparkys.tv/feed.xml | grep -F "$slug" >/dev/null &&
+               curl -fsSL --max-time 15 https://sparkys.tv/sitemap.xml | grep -F "$slug" >/dev/null; then exit 0; fi
+            sleep 15
+          done
+          exit 1
