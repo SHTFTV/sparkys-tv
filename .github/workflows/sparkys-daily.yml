@@ -1,7 +1,7 @@
-name: Sparkys daily journal
+name: Sparkys weekly journal
 on:
   schedule:
-    - cron: '38 17,21 * * *'
+    - cron: '38 17,21 * * 3'
   workflow_dispatch:
 permissions:
   contents: write
